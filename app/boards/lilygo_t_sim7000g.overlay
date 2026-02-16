@@ -1,0 +1,37 @@
+/ {
+    aliases {
+        led0 = &user_led0;
+        simuart = &uart1;
+    };
+
+    user_led0: user_led0 {
+        gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+        label = "USER_LED0";
+    };
+};
+
+/* UART1 for SIM7000 */
+&uart1 {
+    status = "okay";
+    current-speed = <115200>;
+
+    pinctrl-0 = <&uart1_tx_gpio27 &uart1_rx_gpio26>;
+    pinctrl-names = "default";
+};
+
+/* Pin control */
+&pinctrl {
+    uart1_tx_gpio27: uart1_tx_gpio27 {
+        group1 {
+            pinmux = <27>;
+            output-enable;
+        };
+    };
+
+    uart1_rx_gpio26: uart1_rx_gpio26 {
+        group1 {
+            pinmux = <26>;
+            input-enable;
+        };
+    };
+};
