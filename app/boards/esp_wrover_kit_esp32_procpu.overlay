@@ -1,57 +1,57 @@
+#include <zephyr/dt-bindings/pinctrl/esp-pinctrl-common.h>
+#include <zephyr/dt-bindings/pinctrl/esp32-pinctrl.h>
+#include <zephyr/dt-bindings/pinctrl/esp32-gpio-sigmap.h>
+
 / {
-    aliases {
-        simuart = &uart1;
-    };
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+	};
 
-    leds {
+	aliases {
+		simuart = &uart1;
+	};
+
+	leds {
 		compatible = "gpio-leds";
-
 		blue_led: led_0 {
 			gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>;
 			label = "Blue - LED0";
 		};
 	};
 
-    sim7000g: sim7000g {
-        compatible = "lilygo,sim7000g";
-        status = "okay";
+	sim7000g: sim7000g {
+		compatible = "lilygo,sim7000g";
+		status = "okay";
 
-        /* UART used for AT commands */
-        uart = <&uart1>;
+		uart = <&uart1>;
 
-        /* Control lines (ESP32 GPIOs) */
-        pwrkey-gpios = <&gpio0 4  GPIO_ACTIVE_HIGH>;
-        dtr-gpios    = <&gpio0 25 GPIO_ACTIVE_HIGH>;
+		pwrkey-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+		/* For bring-up, I'd omit DTR entirely to avoid sleep.
+		 * Add back later once AT works. */
+		/* dtr-gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>; */
 
-        /* Optional feature flags / pins */
-        gps-enabled;
-        gps-ant-pwr-pin = <48>; /* modem physical pin reference */
-    };
-
+		gps-enabled;
+		gps-ant-pwr-pin = <48>;
+	};
 };
 
-/* UART1 for SIM7000 */
-&uart1 {
-    status = "okay";
-    current-speed = <115200>;
-
-    pinctrl-0 = <&uart1_tx_gpio27 &uart1_rx_gpio26>;
-    pinctrl-names = "default";
-};
-
-/* Pin control */
 &pinctrl {
-    uart1_tx_gpio27: uart1_tx_gpio27 {
-        group1 {
-            pinmux = <27>;
-            output-enable;
-        };
-    };
+	uart1_sim_default: uart1_sim_default {
+		group1 {
+			pinmux = <UART1_TX_GPIO27>;
+			output-enable;
+		};
+		group2 {
+			pinmux = <UART1_RX_GPIO26>;
+			bias-pull-up;
+		};
+	};
+};
 
-    uart1_rx_gpio26: uart1_rx_gpio26 {
-        group1 {
-            pinmux = <26>;
-            input-enable;
-        };
-    };
+&uart1 {
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart1_sim_default>;
+	pinctrl-names = "default";
 };

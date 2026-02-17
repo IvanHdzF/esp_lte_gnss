@@ -57,11 +57,9 @@ int main(void)
         LOG_ERR("Failed to initialize SIM7000G modem");
         return -1;
     }
-    LOG_INF("Starting LED toggle example");
+
 
     while (1) {
-        (void)gpio_pin_toggle_dt(&led);
-        LOG_INF("LED has the following state: %u and pin: %d",  gpio_pin_get_dt(&led), led.pin);
         k_sleep(K_MSEC(500));
     }
     return 0;
