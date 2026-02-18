@@ -96,24 +96,27 @@ void at_driver_feed(at_driver_t *drv,
 {
     at_feed(&drv->core, data, len);
 
-    if (!at_is_complete(&drv->core))
-        return;
-
-    /* command finished */
+    /* If command active */
     if (drv->state == AT_DRV_WAITING) {
 
-        if (drv->active.callback)
-            drv->active.callback(&drv->core.rsp,
-                                 drv->active.user);
+        if (at_is_complete(&drv->core)) {
 
-        drv->state = AT_DRV_IDLE;
+            if (drv->active.callback)
+                drv->active.callback(&drv->core.rsp,
+                                     drv->active.user);
 
-        /* start next immediately */
-        start_next(drv, drv->start_time_ms);
+            drv->state = AT_DRV_IDLE;
+            at_reset(&drv->core);
+            start_next(drv, drv->start_time_ms);
+        }
+
+        return;
     }
-    else {
-        /* no active command -> URC */
-        if (drv->urc_cb && drv->core.rsp.payload_count > 0) {
+
+    /* If idle and payload lines exist -> treat as URC */
+    if (drv->core.rsp.payload_count > 0) {
+
+        if (drv->urc_cb) {
             for (uint8_t i = 0; i < drv->core.rsp.payload_count; i++) {
                 drv->urc_cb(drv->core.rsp.payload[i],
                             drv->urc_user);
