@@ -1,4 +1,5 @@
-#include "at_cmd/at_core.h"
+#include "at_core.h"
+#include "at_cmd/at_types.h"
 #include <string.h>
 #include <ctype.h>
 

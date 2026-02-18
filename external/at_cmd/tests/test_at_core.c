@@ -1,5 +1,6 @@
 #include "unity.h"
-#include "at_cmd/at_core.h"
+#include "at_core.h"
+#include "at_cmd/at_types.h"
 #include <string.h>
 
 static char rx_buf[512];

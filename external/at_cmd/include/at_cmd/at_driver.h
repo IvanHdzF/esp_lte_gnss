@@ -1,7 +1,7 @@
 #ifndef AT_DRIVER_H
 #define AT_DRIVER_H
 
-#include "at_core.h"
+#include "at_cmd/at_types.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>

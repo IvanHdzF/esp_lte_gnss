@@ -22,9 +22,12 @@ add_library(at_core STATIC
 add_library(at::core ALIAS at_core)
 
 target_include_directories(at_core
-  PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+
+    PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/src
 )
 
 target_compile_options(at_core PRIVATE
@@ -44,9 +47,12 @@ target_link_libraries(at_driver
 )
 
 target_include_directories(at_driver
-  PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+
+    PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/src
 )
 
 target_compile_options(at_driver PRIVATE
@@ -101,6 +107,7 @@ if (AT_BUILD_TESTS)
 
     target_include_directories(${TEST_NAME} PRIVATE
       ${CMAKE_CURRENT_LIST_DIR}/include
+      ${CMAKE_CURRENT_LIST_DIR}/src
       ${CMAKE_CURRENT_LIST_DIR}/tests
     )
 
@@ -120,5 +127,5 @@ if (AT_BUILD_TESTS)
     at_core
     at_driver
   )
-  
+
 endif()

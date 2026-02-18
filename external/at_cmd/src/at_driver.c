@@ -1,4 +1,7 @@
 #include "at_cmd/at_driver.h"
+#include "at_cmd/at_types.h"
+#include "at_core.h"
+
 #include <string.h>
 
 static bool queue_push(at_driver_t *drv, const at_cmd_entry_t *e)
