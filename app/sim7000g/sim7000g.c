@@ -1,5 +1,7 @@
 #include "sim7000g/sim7000g.h"
-#include "irq_uart/irq_uart.h"
+#include "uart_irq/uart_irq.h"
+
+#include "at_core.h"
 
 #include <zephyr/logging/log.h>
 #include <zephyr/kernel.h>
@@ -69,10 +71,10 @@ int send_cmd(const char *cmd, size_t len, char *response, size_t rsp_max_len, ui
     memcpy(tx_buf + len, CMD_TERMINATOR, sizeof(CMD_TERMINATOR) - 1);
     size_t total_len = len + sizeof(CMD_TERMINATOR) - 1;
 
-    int sent_chars = irq_uart_send_data(tx_buf, total_len);
+    int sent_chars = uart_irq_send_data(tx_buf, total_len);
     LOG_DBG("Sent %d characters\nCMD: %s", sent_chars, tx_buf);
 
-    int read_chars = irq_uart_read_data(response, rsp_max_len, timeout_ms);
+    int read_chars = uart_irq_read_data(response, rsp_max_len, timeout_ms);
     if (read_chars < 0) {
         LOG_ERR("Error reading response, code %d", read_chars);
         return -1;
@@ -91,6 +93,7 @@ static int verify_sim7000_serial_com(void)
 {
     char rsp_buf[SIMCOM_RSP_MAX_LENGTH];
     LOG_INF("Sending AT CMD...");
+
     uint8_t read_chars = send_cmd(AT, sizeof(AT), rsp_buf, SIMCOM_RSP_MAX_LENGTH, UART_RX_TIMEOUT_MS);
 
     /* Sanitize response buffer */
@@ -236,7 +239,7 @@ size_t sim7000g_init(const sim7000g_config_t *config)
     }
 
 
-    rc = irq_uart_init(config->uart);
+    rc = uart_irq_init(config->uart);
     if (rc != 0) {
         LOG_ERR("Failed to initialize IRQ UART, error %d", rc);
         return -EIO;
@@ -279,7 +282,7 @@ void gnss_polling_task(void* p1, void *p2, void *p3)
             LOG_WRN("WARNING! No GNSS Fix acquired yet!");
         }
 
-        LOG_INF("GNSS polled: fix=%d lat=%.6f lon=%.6f, speed=%.6f", gnss_info.fix_status, gnss_info.latitude, gnss_info.longitude, gnss_info.speed_kmh);
+        LOG_INF("GNSS polled: fix=%d lat=%.6f lon=%.6f, speed=%.6f", gnss_info.fix_status, gnss_info.latitude, gnss_info.longitude, (double)gnss_info.speed_kmh);
 
         if (gnss_callback) {
             gnss_callback(&gnss_info, sizeof(gnss_info));

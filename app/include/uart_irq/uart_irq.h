@@ -1,5 +1,5 @@
-#ifndef IRQ_UART_H
-#define IRQ_UART_H
+#ifndef UART_IRQ_H
+#define UART_IRQ_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,12 +23,12 @@ typedef struct
 	uint16_t len;
 } uart_data_t;
 
-int irq_uart_init(const struct device *uart);
-int irq_uart_send_data(const void *data, size_t len);
-int irq_uart_read_data(void *buffer, size_t len, uint32_t timeout_ms);
+int uart_irq_init(const struct device *uart);
+int uart_irq_send_data(const void *data, size_t len);
+int uart_irq_read_data(void *buffer, size_t len, uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
 
-#endif /* IRQ_UART_H */
+#endif /* UART_IRQ_H */

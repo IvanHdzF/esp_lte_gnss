@@ -4,6 +4,7 @@ project(blink)
 target_sources(app PRIVATE 
                 src/main.c
                 sim7000g/sim7000g.c
-                irq_uart/irq_uart.c
+                sim7000g/at_core.c
+                uart_irq/uart_irq.c
 )
 target_include_directories(app PRIVATE include)

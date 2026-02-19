@@ -4,13 +4,13 @@
  * Goal (per your ask):
  *  - No demo main loop.
  *  - Provide basic init + send + receive with ESP-style signatures.
- *  - Keep naming convention: irq_uart_* instead of c_uart_*.
+ *  - Keep naming convention: uart_irq_* instead of c_uart_*.
  *
  * Design:
  *  - ISR drains RX FIFO -> rx_rb, gives rx_sem.
  *  - ISR drains tx_rb -> TX FIFO.
- *  - irq_uart_send_data(): enqueue into tx_rb, kick TX IRQ.
- *  - irq_uart_read_data(): pull from rx_rb, with timeout (thread context).
+ *  - uart_irq_send_data(): enqueue into tx_rb, kick TX IRQ.
+ *  - uart_irq_read_data(): pull from rx_rb, with timeout (thread context).
  *
  * Notes:
  *  - ring_buf_put/get are byte-based (zephyr/sys/ring_buffer.h).
@@ -18,7 +18,7 @@
  *    we emulate read-bytes-with-timeout using the RX ring buffer + semaphore.
  */
 
-#include "irq_uart/irq_uart.h"
+#include "uart_irq/uart_irq.h"
 
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
@@ -27,7 +27,7 @@
 #include <zephyr/sys/ring_buffer.h>
 #include <zephyr/sys/atomic.h>
 
-LOG_MODULE_REGISTER(irq_uart, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(uart_irq, LOG_LEVEL_INF);
 
 /* Tune sizes */
 #define RX_RB_SIZE 1024
@@ -97,7 +97,7 @@ static void uart_isr(const struct device *dev, void *user_data)
 
 /* Public API */
 
-int irq_uart_init(const struct device *uart)
+int uart_irq_init(const struct device *uart)
 {
 	int rc = 0;
 	if (uart == NULL) {
@@ -141,7 +141,7 @@ int irq_uart_init(const struct device *uart)
 }
 
 /* Like: int c_uart_send_data(const void* data, size_t len) */
-int irq_uart_send_data(const void *data, size_t len)
+int uart_irq_send_data(const void *data, size_t len)
 {
 	if (g_uart == NULL || data == NULL) {
 		LOG_ERR("Invalid UART device or data pointer");
@@ -166,7 +166,7 @@ int irq_uart_send_data(const void *data, size_t len)
 }
 
 /* Like: int c_uart_read_data(void* buffer, size_t len, uint32_t timeout_ms) */
-int irq_uart_read_data(void *buffer, size_t len, uint32_t timeout_ms)
+int uart_irq_read_data(void *buffer, size_t len, uint32_t timeout_ms)
 {
     if (!g_uart || !buffer) return -EINVAL;
     if (len == 0) return 0;
@@ -225,6 +225,6 @@ int irq_uart_read_data(void *buffer, size_t len, uint32_t timeout_ms)
     return (int)off;
 }
 /* Optional helpers (if you want them in the header)
-atomic_val_t irq_uart_get_rx_drops(void) { return atomic_get(&rx_drops); }
-atomic_val_t irq_uart_get_tx_kicks(void) { return atomic_get(&tx_kicks); }
+atomic_val_t uart_irq_get_rx_drops(void) { return atomic_get(&rx_drops); }
+atomic_val_t uart_irq_get_tx_kicks(void) { return atomic_get(&tx_kicks); }
 */
