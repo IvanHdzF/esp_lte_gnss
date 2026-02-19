@@ -4,50 +4,36 @@
 
 #include <string.h>
 
-static bool queue_push(at_driver_t *drv, const at_cmd_entry_t *e)
+
+
+static void response_reset(at_response_t *rsp)
 {
-    if (drv->count >= AT_DRIVER_QUEUE_DEPTH)
-        return false;
-
-    drv->queue[drv->tail] = *e;
-    drv->tail = (drv->tail + 1) % AT_DRIVER_QUEUE_DEPTH;
-    drv->count++;
-    return true;
-}
-
-static bool queue_pop(at_driver_t *drv, at_cmd_entry_t *out)
-{
-    if (drv->count == 0)
-        return false;
-
-    *out = drv->queue[drv->head];
-    drv->head = (drv->head + 1) % AT_DRIVER_QUEUE_DEPTH;
-    drv->count--;
-    return true;
+    memset(rsp, 0, sizeof(*rsp));
 }
 
 static void start_next(at_driver_t *drv, uint32_t now_ms)
 {
-    if (drv->state != AT_DRV_IDLE)
+    if (drv->count == 0)
         return;
 
-    if (!queue_pop(drv, &drv->active))
-        return;
+    drv->active = drv->queue[drv->head];
+    drv->head = (drv->head + 1) % AT_DRIVER_QUEUE_DEPTH;
+    drv->count--;
 
-    at_reset(&drv->core);
-    at_start(&drv->core, drv->active.cmd);
+    response_reset(&drv->response);
+    at_core_reset(&drv->core);
+    at_core_start(&drv->core, drv->active.cmd);
 
-    /* send cmd + CRLF */
     char tx[AT_DRIVER_MAX_CMD_LEN + 2];
     size_t len = strlen(drv->active.cmd);
     memcpy(tx, drv->active.cmd, len);
     tx[len++] = '\r';
     tx[len++] = '\n';
 
-    drv->write((const uint8_t *)tx, len);
+    drv->write((uint8_t *)tx, len);
 
-    drv->start_time_ms = now_ms;
-    drv->state = AT_DRV_WAITING;
+    drv->waiting = true;
+    drv->start_time = now_ms;
 }
 
 void at_driver_init(at_driver_t *drv,
@@ -57,7 +43,7 @@ void at_driver_init(at_driver_t *drv,
 {
     memset(drv, 0, sizeof(*drv));
     drv->write = write_fn;
-    at_init(&drv->core, rx_buf, rx_size);
+    at_core_init(&drv->core, rx_buf, rx_size);
 }
 
 void at_driver_set_urc_handler(at_driver_t *drv,
@@ -74,21 +60,22 @@ bool at_driver_send(at_driver_t *drv,
                     at_cmd_callback_t cb,
                     void *user)
 {
-    at_cmd_entry_t e = {0};
-
-    if (strlen(cmd) >= AT_DRIVER_MAX_CMD_LEN)
+    if (drv->count >= AT_DRIVER_QUEUE_DEPTH)
         return false;
 
-    strcpy(e.cmd, cmd);
-    e.timeout_ms = timeout_ms;
-    e.callback = cb;
-    e.user = user;
+    at_cmd_entry_t *e = &drv->queue[drv->tail];
+    memset(e, 0, sizeof(*e));
 
-    if (!queue_push(drv, &e))
-        return false;
+    strcpy(e->cmd, cmd);
+    e->timeout_ms = timeout_ms;
+    e->callback = cb;
+    e->user = user;
 
-    if (drv->state == AT_DRV_IDLE)
-        start_next(drv, 0); /* will be corrected on poll */
+    drv->tail = (drv->tail + 1) % AT_DRIVER_QUEUE_DEPTH;
+    drv->count++;
+
+    if (!drv->waiting)
+        start_next(drv, 0);
 
     return true;
 }
@@ -97,56 +84,76 @@ void at_driver_feed(at_driver_t *drv,
                     const uint8_t *data,
                     size_t len)
 {
-    at_feed(&drv->core, data, len);
+    at_core_feed(&drv->core, data, len);
 
-    /* If command active */
-    if (drv->state == AT_DRV_WAITING) {
+    at_line_event_t evt;
 
-        if (at_is_complete(&drv->core)) {
+    while (at_core_next_event(&drv->core, &evt)) {
 
-            if (drv->active.callback)
-                drv->active.callback(&drv->core.rsp,
-                                     drv->active.user);
+        switch (evt.type) {
 
-            drv->state = AT_DRV_IDLE;
-            at_reset(&drv->core);
-            start_next(drv, drv->start_time_ms);
+            case AT_LINE_ECHO:
+                drv->response.has_echo = true;
+                strncpy(drv->response.echo, evt.line, AT_ECHO_MAX - 1);
+                break;
+
+            case AT_LINE_PAYLOAD:
+
+                if (drv->urc_matcher &&
+                    drv->urc_matcher(evt.line)) {
+
+                    if (drv->urc_cb)
+                        drv->urc_cb(evt.line, drv->urc_user);
+
+                    break;
+                }
+
+                if (drv->waiting) {
+                    if (drv->response.payload_count < AT_PAYLOAD_MAX)
+                        drv->response.payload[drv->response.payload_count++] = evt.line;
+                } else {
+                    if (drv->urc_cb)
+                        drv->urc_cb(evt.line, drv->urc_user);
+                }
+
+                break;
+
+            case AT_LINE_FINAL:
+                if (drv->waiting) {
+                    drv->response.result = evt.result;
+
+                    if (drv->active.callback)
+                        drv->active.callback(&drv->response, drv->active.user);
+
+                    drv->waiting = false;
+                    start_next(drv, drv->start_time);
+                }
+                break;
+
+            default:
+                break;
         }
-
-        return;
-    }
-
-    /* If idle and payload lines exist -> treat as URC */
-    if (drv->core.rsp.payload_count > 0) {
-
-        if (drv->urc_cb) {
-            for (uint8_t i = 0; i < drv->core.rsp.payload_count; i++) {
-                drv->urc_cb(drv->core.rsp.payload[i],
-                            drv->urc_user);
-            }
-        }
-
-        at_reset(&drv->core);
     }
 }
 
 void at_driver_poll(at_driver_t *drv,
                     uint32_t now_ms)
 {
-    if (drv->state != AT_DRV_WAITING)
+    if (!drv->waiting)
         return;
 
-    uint32_t elapsed = now_ms - drv->start_time_ms;
+    if ((now_ms - drv->start_time) >= drv->active.timeout_ms) {
 
-    if (elapsed >= drv->active.timeout_ms) {
-
-        /* timeout */
         if (drv->active.callback)
-            drv->active.callback(&drv->core.rsp,
-                                 drv->active.user);
+            drv->active.callback(&drv->response, drv->active.user);
 
-        drv->state = AT_DRV_IDLE;
-        at_reset(&drv->core);
+        drv->waiting = false;
         start_next(drv, now_ms);
     }
+}
+
+void at_driver_set_urc_matcher(at_driver_t *drv,
+                               at_urc_matcher_t matcher)
+{
+    drv->urc_matcher = matcher;
 }

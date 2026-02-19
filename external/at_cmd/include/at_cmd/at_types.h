@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define AT_PAYLOAD_MAX  6
+#define AT_PAYLOAD_MAX  24
 #define AT_ECHO_MAX     128
 
 typedef enum {
@@ -35,19 +35,36 @@ typedef struct {
     at_result_t result;
 } at_response_t;
 
+
+typedef enum {
+    AT_LINE_NONE = 0,
+    AT_LINE_ECHO,
+    AT_LINE_PAYLOAD,
+    AT_LINE_FINAL,
+    AT_LINE_UNKNOWN
+} at_line_type_t;
+
+typedef struct {
+    at_line_type_t type;
+    const char *line;
+    at_result_t result; /* valid if FINAL */
+} at_line_event_t;
+
 typedef struct {
     char *rx_buf;
     size_t rx_max;
 
     size_t used;
+    size_t parse_pos;
     size_t line_start;
 
     const char *cmd;
     size_t cmd_len;
 
-    at_response_t rsp;
-    bool complete;
 } at_ctx_t;
+
+
+
 
 #ifdef __cplusplus
 }
